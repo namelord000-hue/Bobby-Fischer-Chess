@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bobby Fischer Chess</title>
+<style>
+:root{--bg:#17191c;--panel:#22262b;--panel2:#2b3036;--text:#f2f2ed;--muted:#a9afb6;--gold:#d6b46a;--light:#e8dfca;--dark:#82908a;--green:#8caa83;--red:#c87970}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#343a40 0,#17191c 55%);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{height:68px;border-bottom:1px solid #ffffff12;display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100vw - 1100px)/2));}
+.brand{font-weight:800;letter-spacing:.12em;font-size:14px}.brand span{color:var(--gold)}.tag{color:var(--muted);font-size:12px;letter-spacing:.08em}
+main{max-width:1100px;margin:38px auto;padding:0 22px;display:grid;grid-template-columns:minmax(300px,620px) minmax(260px,340px);gap:28px;align-items:start}
+.board-wrap{width:100%;background:#111315;padding:10px;border-radius:12px;box-shadow:0 18px 60px #0008;border:1px solid #ffffff12}
+.board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:5px;overflow:hidden}
+.square{position:relative;display:grid;place-items:center;cursor:pointer;user-select:none;aspect-ratio:1}.light{background:var(--light)}.dark{background:var(--dark)}
+.square.selected{box-shadow:inset 0 0 0 4px #e4c46f}.square.last{background-image:linear-gradient(#e3c36b66,#e3c36b66)}
+.square.legal:after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:#25362b66}.square.capture:after{content:"";position:absolute;inset:4px;border:5px solid #25362b66;border-radius:50%}
+.piece{font-family:"Segoe UI Symbol","Noto Sans Symbols 2",serif;font-size:clamp(28px,7vw,64px);line-height:1;z-index:1;filter:drop-shadow(0 2px 1px #0003)}
+.white-piece{color:#fffdf6;text-shadow:0 1px 2px #333,1px 1px 1px #333}.black-piece{color:#22262b;text-shadow:0 1px 1px #fff6}
+.coords{position:absolute;font-size:10px;font-weight:700;opacity:.65;left:4px;bottom:2px}.light .coords{color:#53615a}.dark .coords{color:#f3ead8}
+.sidebar{display:flex;flex-direction:column;gap:14px}.card{background:linear-gradient(145deg,#272c32,#202429);border:1px solid #ffffff12;border-radius:12px;padding:18px;box-shadow:0 10px 35px #0002}
+.opponent{display:flex;align-items:center;gap:13px}.avatar{width:58px;height:58px;border-radius:9px;background:#555b61;display:grid;place-items:center;font-size:34px;color:#f3eee2;border:2px solid #ffffff22}.name{font-size:18px;font-weight:750}.sub{font-size:12px;color:var(--muted)}
+.status{margin-top:15px;padding:11px 12px;background:#171a1e;border-radius:8px;color:#e4d3a8;font-size:13px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+button,select{font:inherit;color:var(--text);background:#353b42;border:1px solid #ffffff17;border-radius:7px;padding:10px 12px;cursor:pointer}
+button:hover{background:#414952;border-color:#d6b46a88}button.primary{background:#b18f4d;color:#17191c;font-weight:750;border-color:#c9a65f}button.primary:hover{background:#c6a65e}
+label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}.setting{margin-top:14px}.moves{max-height:245px;overflow:auto;margin-top:12px;color:#d5d9dc;font-variant-numeric:tabular-nums}.move-row{display:grid;grid-template-columns:30px 1fr 1fr;padding:6px 7px;border-radius:5px;font-size:13px}.move-row:nth-child(odd){background:#ffffff08}.move-num{color:var(--muted)}
+footer{text-align:center;color:#777f87;font-size:11px;margin:24px 0 30px}
+@media(max-width:780px){main{grid-template-columns:1fr;max-width:620px;margin:22px auto;gap:18px}.piece{font-size:clamp(27px,9vw,58px)}header{padding:0 18px}}
+</style>
+</head>
+<body>
+<header><div class="brand">BOBBY <span>FISCHER</span> CHESS</div><div class="tag">THINK. PLAN. WIN.</div></header>
+<main>
+<section>
+<div class="board-wrap"><div id="board" class="board" aria-label="Chess board"></div></div>
+<div class="sub" style="display:flex;justify-content:space-between;margin:10px 4px"><span id="turnLabel">White to move</span><span>Click a piece, then a square</span></div>
+</section>
+<aside class="sidebar">
+<div class="card">
+<div class="opponent"><div class="avatar">♔</div><div><div class="name">Bobby Fischer</div><div class="sub">Computer opponent · Classic mode</div></div></div>
+<div id="status" class="status">Your move. Play as White.</div>
+<div class="setting"><label for="level">Opponent strength</label><select id="level" style="width:100%"><option value="1">Casual</option><option value="2" selected>Club player</option><option value="3">Challenging</option></select></div>
+<div class="controls"><button class="primary" id="newGame">New game</button><button id="undo">Undo move</button><button id="flip">Flip board</button><button id="resign">Resign</button></div>
+</div>
+<div class="card"><div style="font-weight:700">Move history</div><div id="moves" class="moves"><div class="sub">Moves will appear here.</div></div></div>
+<div class="card"><div style="font-weight:700;margin-bottom:5px">A note about this build</div><div class="sub">This is a browser-playable starter version. It uses a lightweight built-in opponent, not the original C# UCI engine or an official Bobby Fischer AI.</div></div>
+</aside>
+</main>
+<footer>BOBBY FISCHER CHESS · A STUDY IN PRECISION</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+(() => {
+ const boardEl=document.getElementById('board'), statusEl=document.getElementById('status'), movesEl=document.getElementById('moves');
+ if(typeof Chess==='undefined'){statusEl.textContent='Could not load the chess rules library. Check your internet connection and refresh.';return;}
+ let game=new Chess(), selected=null, legal=[], flipped=false, thinking=false, ended=false;
+ const glyph={wp:'♙',wn:'♘',wb:'♗',wr:'♖',wq:'♕',wk:'♔',bp:'♟',bn:'♞',bb:'♝',br:'♜',bq:'♛',bk:'♚'};
+ const files='abcdefgh';
+ function squareName(r,c){return files[c]+(8-r);}
+ function render(){
+  boardEl.innerHTML='';
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+   const rr=flipped?7-r:r,cc=flipped?7-c:c,sq=squareName(rr,cc),piece=game.get(sq);
+   const el=document.createElement('div');el.className='square '+((rr+cc)%2===0?'light':'dark');el.dataset.square=sq;
+   if(selected===sq)el.classList.add('selected');
+   if(game.history({verbose:true}).slice(-1)[0] && [game.history({verbose:true}).slice(-1)[0].from,game.history({verbose:true}).slice(-1)[0].to].includes(sq))el.classList.add('last');
+   if(legal.some(m=>m.to===sq))el.classList.add(piece?'capture':'legal');
+   if(piece){const p=document.createElement('span');p.className='piece '+(piece.color==='w'?'white-piece':'black-piece');p.textContent=glyph[piece.color+piece.type];el.appendChild(p);}
+   if((!flipped&&rr===7)||(flipped&&rr===0)){const coord=document.createElement('span');coord.className='coords';coord.textContent=files[cc];el.appendChild(coord);}
+   if((!flipped&&cc===0)||(flipped&&cc===7)){const coord=document.createElement('span');coord.className='coords';coord.style.left='auto';coord.style.right='4px';coord.style.top='2px';coord.style.bottom='auto';coord.textContent=8-rr;el.appendChild(coord);}
+   el.addEventListener('click',()=>clickSquare(sq));boardEl.appendChild(el);
+  }
+  document.getElementById('turnLabel').textContent=game.turn()==='w'?'White to move':'Black to move';
+  renderMoves();updateStatus();
+ }
+ function updateStatus(){
+  if(game.in_checkmate()){statusEl.textContent='Checkmate. '+(game.turn()==='w'?'Black':'White')+' wins.';ended=true;}
+  else if(game.in_draw()){statusEl.textContent='Draw. The game is over.';ended=true;}
+  else if(game.in_check())statusEl.textContent=(game.turn()==='w'?'White':'Black')+' is in check.';
+  else if(thinking)statusEl.textContent='Bobby is thinking…';
+  else statusEl.textContent=game.turn()==='w'?'Your move. Play as White.':'Bobby to move.';
+ }
+ function renderMoves(){
+  const h=game.history();if(!h.length){movesEl.innerHTML='<div class="sub">Moves will appear here.</div>';return;}
+  let out='';for(let i=0;i<h.length;i+=2)out+=`<div class="move-row"><span class="move-num">${i/2+1}.</span><span>${h[i]||''}</span><span>${h[i+1]||''}</span></div>`;
+  movesEl.innerHTML=out;movesEl.scrollTop=movesEl.scrollHeight;
+ }
+ function clickSquare(sq){
+  if(thinking||ended||game.turn()!=='w')return;
+  const p=game.get(sq);
+  if(selected&&legal.some(m=>m.to===sq)){
+   const moving=game.get(selected);let promotion='q';
+   if(moving&&moving.type==='p'&&(sq[1]==='8'||sq[1]==='1')){const choice=(prompt('Promote to q (queen), r (rook), b (bishop), or n (knight):','q')||'q').toLowerCase();promotion=['q','r','b','n'].includes(choice)?choice:'q';}
+   const result=game.move({from:selected,to:sq,promotion});selected=null;legal=[];if(result){render();if(!game.game_over())setTimeout(computerMove,180);}else render();return;
+  }
+  if(p&&p.color===game.turn()){selected=sq;legal=game.moves({square:sq,verbose:true});}
+  else{selected=null;legal=[];}render();
+ }
+ const values={p:100,n:320,b:335,r:500,q:900,k:20000};
+ function evaluate(g){
+  if(g.in_checkmate())return g.turn()==='w'?-100000:100000;
+  if(g.in_draw())return 0;
+  let score=0;const b=g.board();
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=b[r][c];if(!p)continue;let v=values[p.type];const center=3.5-(Math.abs(3.5-r)+Math.abs(3.5-c))/2;
+   if(p.type==='p')v+=(p.color==='w'?(6-r):(r-1))*7+center*2;
+   if(p.type==='n'||p.type==='b')v+=center*9;
+   if(p.type==='q')v+=center*3;
+   score+=(p.color==='w'?v:-v);
+  }return score;
+ }
+ function search(g,depth,alpha,beta){
+  if(depth===0||g.game_over())return evaluate(g);
+  const maximizing=g.turn()==='w',moves=g.moves({verbose:true});
+  moves.sort((a,b)=>((b.captured?values[b.captured]:0)+(b.promotion?values[b.promotion]:0))-((a.captured?values[a.captured]:0)+(a.promotion?values[a.promotion]:0)));
+  let best=maximizing?-Infinity:Infinity;
+  for(const m of moves){g.move(m);const s=search(g,depth-1,alpha,beta);g.undo();
+   if(maximizing){best=Math.max(best,s);alpha=Math.max(alpha,best);}else{best=Math.min(best,s);beta=Math.min(beta,best);}
+   if(beta<=alpha)break;
+  }return best;
+ }
+ function computerMove(){
+  if(game.game_over()||game.turn()!=='b')return;
+  thinking=true;updateStatus();
+  setTimeout(()=>{
+   const depth=Number(document.getElementById('level').value)+1, moves=game.moves({verbose:true});
+   let best=Infinity,chosen=moves[Math.floor(Math.random()*moves.length)];
+   for(const m of moves){game.move(m);const score=search(game,depth-1,-Infinity,Infinity);game.undo();if(score<best){best=score;chosen=m;}}
+   if(chosen)game.move({from:chosen.from,to:chosen.to,promotion:chosen.promotion||'q'});
+   thinking=false;render();
+  },30);
+ }
+ document.getElementById('newGame').onclick=()=>{game.reset();selected=null;legal=[];thinking=false;ended=false;render();};
+ document.getElementById('undo').onclick=()=>{if(thinking)return;if(game.history().length){game.undo();if(game.turn()==='b')game.undo();selected=null;legal=[];ended=false;render();}};
+ document.getElementById('flip').onclick=()=>{flipped=!flipped;render();};
+ document.getElementById('resign').onclick=()=>{if(!game.game_over()){ended=true;statusEl.textContent='You resigned. Bobby wins.';}};
+ render();
+})();
+</script>
+</body>
+</html>
